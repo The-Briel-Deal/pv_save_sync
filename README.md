@@ -18,10 +18,15 @@ game there once before you set up the others.
 A computer that joins later takes the cloud's saves where both have one in the same slot, and adds
 its other saves to the cloud. The saves it replaces are kept (see below).
 
+### A computer without developer tools, such as a Steam Machine
+
+On a computer that can build the mod, run `./package.sh`. Copy `dist/save-sync-installer.sh` over and
+run it there with `bash save-sync-installer.sh`. It does what `setup.sh` does, with the mod already built.
+
 ### Google Drive instead
 
 `./setup.sh drive`. Google Drive needs your own client ID, because rclone is retiring its shared one.
-Follow [rclone's steps](https://rclone.org/drive/#making-your-own-client-id) once and use the same ID
+Follow [rclone's steps]) once and use the same ID
 and secret on every computer. Publish the app in the Google console ("In production"): left in
 "Testing", the sign-in ends every week.
 

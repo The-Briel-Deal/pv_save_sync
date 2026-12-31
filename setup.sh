@@ -27,6 +27,11 @@ fi
 
 if ! rclone listremotes | grep -qx 'pengvin:'; then
     echo "==> Signing in: a browser window opens"
+    if [ -n "${SSH_CONNECTION:-}" ]; then
+        read -r _ _ address _ <<<"$SSH_CONNECTION"
+        echo "    Over SSH, first run this on the computer with the browser, then open the link below there:"
+        echo "    ssh -N -L 53682:127.0.0.1:53682 $USER@$address"
+    fi
     if [ "$cloud" = drive ]; then
         read -rp "Google client ID: " id
         read -rsp "Google client secret: " secret; echo
@@ -40,13 +45,17 @@ echo "==> Checking the cloud account"
 rclone mkdir pengvin:PengVIn-Saves
 rclone lsf pengvin:PengVIn-Saves >/dev/null
 
-lib=target/release/libsave_sync.so
-if command -v cargo >/dev/null; then
-    echo "==> Building the mod"
-    cargo build --release --quiet
-elif [ ! -f "$lib" ]; then
-    echo "This computer has no Rust. Copy $lib here from one where the mod is built, or install https://rustup.rs" >&2
-    exit 1
+# The installer made by package.sh carries the mod already built.
+lib=libsave_sync.so
+if [ ! -f "$lib" ]; then
+    lib=target/release/libsave_sync.so
+    if command -v cargo >/dev/null && command -v cc >/dev/null; then
+        echo "==> Building the mod"
+        cargo build --release --locked --quiet
+    elif [ ! -f "$lib" ]; then
+        echo "This computer cannot build the mod. Run ./package.sh on one that can, and use the installer it makes." >&2
+        exit 1
+    fi
 fi
 
 # The folder set in PengVIn, under [title].
