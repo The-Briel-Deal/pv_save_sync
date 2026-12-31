@@ -1,0 +1,8 @@
+name = "Save Sync"
+version = "0.1.0"
+author = "Gabe"
+description = "Keeps your saves the same on every computer: newest in before the game starts, yours out after every save."
+library = "libsave_sync.so"
+enabled = false
+network = true
+abi = "1.4"

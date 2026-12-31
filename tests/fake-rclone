@@ -1,0 +1,23 @@
+#!/bin/sh
+# Stands in for rclone in tests: `copy FROM TO` and `delete FOLDER` on plain folders, with the
+# options Save Sync uses and rclone's exit codes.
+[ -e "$FAKE_CLOUD/offline" ] && { echo "dial tcp: no such host"; exit 1; }
+verb=$1; from=$2; shift 2
+from=$(echo "$from" | sed "s|^pengvin:|$FAKE_CLOUD/|")
+if [ "$verb" = copy ]; then to=$(echo "$1" | sed "s|^pengvin:|$FAKE_CLOUD/|"); shift; fi
+list=
+while [ $# -gt 0 ]; do
+  case $1 in --files-from-raw|--exclude-from) list=$2; shift;; esac
+  shift
+done
+[ -d "$from" ] || { echo "directory not found"; exit 3; }
+case $verb in
+  copy)
+    mkdir -p "$to"
+    if [ -n "$list" ]; then
+      while read -r f; do [ -f "$from/$f" ] && cp -p "$from/$f" "$to/$f"; done <"$list"; exit 0
+    fi
+    for f in "$from"/*; do case $f in *.tmp) ;; *) [ -f "$f" ] && cp -p "$f" "$to/";; esac; done; exit 0;;
+  delete)
+    find "$from" -type f -mtime +13 | while read -r f; do grep -qx "$(basename "$f")" "$list" || rm "$f"; done;;
+esac

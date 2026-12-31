@@ -1,0 +1,10 @@
+# Vendored from PengVIn (crates/pengvin-mod at d99fc845, MIT, see LICENSE), so this mod builds on
+# a computer without PengVIn's source. Only this manifest differs from the original.
+[package]
+name = "pengvin-mod"
+description = "Native mod ABI for PengVIn"
+version = "0.3.3"
+edition = "2024"
+rust-version = "1.98"
+license = "MIT"
+publish = false
