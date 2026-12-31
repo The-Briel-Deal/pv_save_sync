@@ -24,7 +24,13 @@ pub struct Record {
     pub hash: Option<String>,
     pub modified: i64,
     pub seen: BTreeMap<String, i64>,
+    /// The name of the computer that made it. Versions before 0.2 did not say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
 }
+
+/// Where each synced save is on this computer, and the name of the computer that made it.
+pub type Origins = HashMap<String, (Place, Option<String>)>;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Head {
@@ -32,6 +38,9 @@ pub struct Head {
     /// The computer's name, for messages.
     pub name: String,
     pub units: BTreeMap<String, Record>,
+    /// The names of the computers met so far, by id.
+    #[serde(default)]
+    pub machines: BTreeMap<String, String>,
 }
 
 /// Runs a shell script with arguments `$1`...: its exit code and what it printed.
@@ -82,15 +91,22 @@ fn has_seen(a: &Record, b: &Record) -> bool {
 
 /// The record that stands of two, the same on every computer that sees both.
 pub fn newer(a: &Record, b: &Record) -> Record {
+    // An older version drops `by` from the records it passes on.
+    let keep_by = |mut stands: Record, other: &Record| {
+        if stands.by.is_none() && stands.hash == other.hash {
+            stands.by.clone_from(&other.by);
+        }
+        stands
+    };
     if has_seen(a, b) {
-        return a.clone();
+        return keep_by(a.clone(), b);
     }
     if has_seen(b, a) {
-        return b.clone();
+        return keep_by(b.clone(), a);
     }
     // Played apart. A save beats a deletion, then the later one wins.
     let rank = |r: &Record| (r.hash.is_some(), r.modified, r.hash.clone());
-    let mut winner = if rank(a) >= rank(b) { a.clone() } else { b.clone() };
+    let mut winner = if rank(a) >= rank(b) { keep_by(a.clone(), b) } else { keep_by(b.clone(), a) };
     for (who, at) in a.seen.iter().chain(&b.seen) {
         let mine = winner.seen.entry(who.clone()).or_insert(*at);
         *mine = (*mine).max(*at);
@@ -197,7 +213,7 @@ impl Engine {
                 return Err(Trouble::Local(format!("{} changed while it was read", place.key)));
             }
             units::write_whole(&self.outbox().join("objects").join(format!("{hash}.tar")), &content.pack()?)?;
-            let mut record = Record { hash: Some(hash), modified, seen: known.map(|r| r.seen.clone()).unwrap_or_default() };
+            let mut record = Record { hash: Some(hash), modified, seen: known.map(|r| r.seen.clone()).unwrap_or_default(), by: Some(self.name.clone()) };
             bump(&mut record, &self.machine);
             state.units.insert(place.key.clone(), record);
             changed = true;
@@ -222,6 +238,21 @@ impl Engine {
         units::write_whole(&head, &serde_json::to_vec(&state)?)?;
         self.state = Some(state);
         self.save_state()
+    }
+
+    /// `None` while this computer does not sync yet.
+    pub fn origins(&self) -> Option<Origins> {
+        let state = self.state.as_ref()?;
+        let made_by = |r: &Record| {
+            // Each entry of `seen` is a time, so the latest is the computer that saved last.
+            let last = || r.seen.iter().max_by_key(|(_, at)| **at).and_then(|(who, _)| state.machines.get(who));
+            r.by.as_ref().or_else(last).cloned()
+        };
+        let known = self.hashes.iter().filter_map(|(key, (place, hash, _))| {
+            let record = state.units.get(key).filter(|r| r.hash.as_ref() == Some(hash))?;
+            Some((key.clone(), (place.clone(), made_by(record))))
+        });
+        Some(known.collect())
     }
 
     /// For the running game: stages once two looks in a row agree, so a save is not read half done.
@@ -303,7 +334,10 @@ impl Engine {
         let mut out = Pulled::default();
         let backup = self.title.join("saves-before-sync").join(stamp);
         let mut newest = None;
-        let mut state = Head { format: FORMAT, name: self.name.clone(), units: before.clone() };
+        let mut machines = self.state.clone().unwrap_or_default().machines;
+        machines.extend(heads.iter().map(|(id, head)| (id.clone(), head.name.clone())));
+        machines.insert(self.machine.clone(), self.name.clone());
+        let mut state = Head { format: FORMAT, name: self.name.clone(), units: before.clone(), machines };
         for (key, record) in target {
             let ours = here.get(&key);
             if record.hash.as_deref() == ours.map(|(_, h)| h.as_str()) {

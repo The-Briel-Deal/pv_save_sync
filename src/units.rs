@@ -10,7 +10,7 @@ use std::path::{Component, Path, PathBuf};
 
 use sha2::{Digest, Sha256};
 
-const MANIFEST: &str = "manifest";
+pub(crate) const MANIFEST: &str = "manifest";
 /// Brightness, controls and the like: each computer keeps its own.
 const KEPT_LOCAL: &str = "SettingsProfileSettings~";
 const TEXT_FILES: [&str; 2] = ["names", "main-name"];
@@ -22,7 +22,7 @@ const MOST_BYTES: u64 = 64 << 20;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Place {
     pub key: String,
-    path: PathBuf,
+    pub(crate) path: PathBuf,
     modified_ns: i128,
 }
 
@@ -55,15 +55,21 @@ pub fn key_ok(key: &str) -> bool {
     plain && !name.starts_with(KEPT_LOCAL) && (is_container(key) || text)
 }
 
-/// The length-prefixed strings of a manifest: the save's name, its title, then its blobs' names.
-fn blob_count(manifest: &[u8]) -> Option<usize> {
-    let (mut rest, mut strings) = (manifest, 0usize);
+/// The blobs' names in a manifest, whose length-prefixed strings are the save's name, its title,
+/// then these.
+pub(crate) fn blob_names(manifest: &[u8]) -> Option<Vec<&[u8]>> {
+    let (mut rest, mut strings) = (manifest, Vec::new());
     while !rest.is_empty() {
         let len = u32::from_le_bytes(rest.get(..4)?.try_into().ok()?) as usize;
-        rest = rest.get(4usize.checked_add(len)?..)?;
-        strings += 1;
+        let end = 4usize.checked_add(len)?;
+        strings.push(rest.get(4..end)?);
+        rest = &rest[end..];
     }
-    strings.checked_sub(2)
+    (strings.len() >= 2).then(|| strings.split_off(2))
+}
+
+fn blob_count(manifest: &[u8]) -> Option<usize> {
+    blob_names(manifest).map(|names| names.len())
 }
 
 fn modified_ns(path: &Path) -> io::Result<i128> {

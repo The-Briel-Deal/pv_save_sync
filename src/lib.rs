@@ -1,6 +1,7 @@
 //! Save Sync for PengVIn. `init` runs before the title's first thread and while PengVIn holds the
 //! save folder's lock, so saves brought in there are the ones the title loads.
 
+pub mod rows;
 pub mod sync;
 pub mod units;
 
@@ -11,7 +12,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use pengvin_mod::{Host, LogLevel, NativeMod, declare_mod};
 use sha2::{Digest, Sha256};
-use sync::{Engine, Pulled, Shell, Trouble};
+use sync::{Engine, Origins, Pulled, Shell, Trouble};
 
 const DEFAULT_REMOTE: &str = "pengvin:PengVIn-Saves";
 const LOOK_EVERY: Duration = Duration::from_secs(3);
@@ -49,6 +50,7 @@ struct Shared {
     engine: Mutex<Engine>,
     signal: Signal,
     toasts: Mutex<Vec<String>>,
+    origins: Arc<Mutex<Option<Origins>>>,
 }
 
 struct SaveSync {
@@ -138,8 +140,14 @@ fn start(host: Host) -> Result<Arc<Shared>, String> {
             Some(explain(&why))
         }
     };
+    let origins = Arc::new(Mutex::new(engine.origins()));
+    let list = rows::SaveList::new(&title, &computer_name(), origins.clone());
+    if let Err(why) = rows::install_in_title(host, list) {
+        host.log(LogLevel::Warn, &format!("the save menus do not show computers' names: {why}"));
+    }
     Ok(Arc::new(Shared {
         host,
+        origins,
         engine: Mutex::new(engine),
         signal: Signal::default(),
         toasts: Mutex::new(toast.into_iter().collect()),
@@ -167,12 +175,16 @@ fn work(shared: &Shared) {
         }
         let upload = {
             let mut engine = lock(&shared.engine);
-            if let Err(why) = engine.watch(now()) {
+            match engine.watch(now()) {
+                Ok(false) => {}
+                Ok(true) => *lock(&shared.origins) = engine.origins(),
                 // Often a save being written; the next look finds it whole.
-                let why = why.to_string();
-                if why != said {
-                    log(LogLevel::Warn, &why);
-                    said = why;
+                Err(why) => {
+                    let why = why.to_string();
+                    if why != said {
+                        log(LogLevel::Warn, &why);
+                        said = why;
+                    }
                 }
             }
             (engine.waiting() && std::time::Instant::now() >= retry_at).then(|| engine.upload())

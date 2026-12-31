@@ -1,5 +1,5 @@
 name = "Save Sync"
-version = "0.1.0"
+version = "0.2.0"
 author = "Gabe"
 description = "Keeps your saves the same on every computer: newest in before the game starts, yours out after every save."
 library = "libsave_sync.so"

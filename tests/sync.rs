@@ -277,3 +277,42 @@ fn a_missing_rclone_is_said_and_keys_never_leave_the_save_folder() {
     }
     assert!(units::key_ok(&format!("{PROFILE}/{AUTO}")));
 }
+
+fn made_by(engine: &Engine, name: &str) -> Option<String> {
+    engine.origins().unwrap().get(&format!("{PROFILE}/{name}")).and_then(|(_, by)| by.clone())
+}
+
+#[test]
+fn a_save_keeps_the_computer_it_was_made_on() {
+    let (cloud, a, b) = (Cloud::new(), Pc::new("desktop"), Pc::new("steam"));
+    a.session(&cloud, 100, || { a.save(AUTO, "auto", 100); a.save(SLOT, "slot", 100) }).unwrap();
+    b.session(&cloud, 200, || b.save(AUTO, "auto 2", 200)).unwrap();
+    let mut engine = a.engine();
+    engine.pull(&cloud, 300, "300").unwrap();
+    assert_eq!(made_by(&engine, AUTO).as_deref(), Some("steam"));
+    assert_eq!(made_by(&engine, SLOT).as_deref(), Some("desktop"));
+    assert!(Pc::new("new").engine().origins().is_none());
+}
+
+#[test]
+fn saves_synced_by_the_first_version_still_tell_their_computer() {
+    let (cloud, a, b) = (Cloud::new(), Pc::new("desktop"), Pc::new("steam"));
+    a.session(&cloud, 100, || { a.save(AUTO, "auto", 100); a.save(SLOT, "slot", 100) }).unwrap();
+    b.session(&cloud, 200, || b.save(AUTO, "auto 2", 200)).unwrap();
+    // As 0.1 wrote them: no `by`, no `machines`.
+    let strip = |file: &Path| {
+        let mut head: serde_json::Value = serde_json::from_slice(&fs::read(file).unwrap()).unwrap();
+        head.as_object_mut().unwrap().remove("machines");
+        for unit in head["units"].as_object_mut().unwrap().values_mut() {
+            unit.as_object_mut().unwrap().remove("by").unwrap();
+        }
+        fs::write(file, head.to_string()).unwrap();
+    };
+    strip(&cloud.dir.path().join("Saves/heads/id-desktop.json"));
+    strip(&cloud.dir.path().join("Saves/heads/id-steam.json"));
+    strip(&a.title.path().join("save-sync/state.json"));
+    let mut engine = a.engine();
+    engine.pull(&cloud, 300, "300").unwrap();
+    assert_eq!(made_by(&engine, AUTO).as_deref(), Some("steam"));
+    assert_eq!(made_by(&engine, SLOT).as_deref(), Some("desktop"));
+}

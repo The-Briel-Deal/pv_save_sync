@@ -6,6 +6,10 @@ Play on one computer, stop, and go on from the same save on another. There is no
 - **A few seconds after every save**, and when you quit, it uploads yours.
 - **Offline**, you play the saves you have. They sync at the next start with a connection.
 
+The game's **Save Game** and **Load Game** menus show the computer each save was made on, such as
+"Dubious Provenance (57%) - steammachine". Only the menu shows it: the saves and the names you gave
+them do not change.
+
 ## Set up
 
 Do this once on each computer, **first on the one whose saves you want to keep**. Start and quit the
