@@ -24,8 +24,9 @@ its other saves to the cloud. The saves it replaces are kept (see below).
 
 ### A computer without developer tools, such as a Steam Machine
 
-On a computer that can build the mod, run `./package.sh`. Copy `dist/save-sync-installer.sh` over and
-run it there with `bash save-sync-installer.sh`. It does what `setup.sh` does, with the mod already built.
+Download `save-sync-installer.sh` from the
+[latest release](https://github.com/The-Briel-Deal/pv_save_sync/releases/latest) and run it with
+`bash save-sync-installer.sh`. It does what `setup.sh` does, with the mod already built.
 
 ### Google Drive instead
 
@@ -59,5 +60,17 @@ The log is `<mods folder>/.pengvin/logs/save-sync.log`.
 
 ## Development
 
-`cargo test` runs the sync against a stand-in for rclone. `vendor/pengvin-mod` is PengVIn's mod
+`cargo test` runs the sync against a stand-in for rclone. `./package.sh` makes the installer.
+
+To release, set the new version in `Cargo.toml` and `mod.toml`, run `cargo check` to update `Cargo.lock`, commit,
+and push a tag such as `v0.2.0`. GitHub Actions tests it and adds the installer to the releases.
+
+`vendor/pengvin-mod` is PengVIn's mod
 interface (MIT), copied so the mod builds without PengVIn's source.
+
+## License
+
+Save Sync is free software under the GNU General Public License, version 3 or (at your option) any later version:
+see [LICENSE](LICENSE). The code that shows each save's computer in the game's menus (`src/rows.rs`) is adapted
+from PengVIn, copyright the PengVIn contributors, under the same license. `vendor/pengvin-mod` keeps its own MIT
+license. The source is at <https://github.com/The-Briel-Deal/pv_save_sync>.

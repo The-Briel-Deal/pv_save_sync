@@ -1,3 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Adapted in December 2026 from PengVIn's `pengvin_menu/save_names.rs` and `pengvin_menu/hook.rs`,
+// copyright the PengVIn contributors, GPL-3.0-or-later.
+
 //! The computer each save was made on, shown on the rows of the title's Save and Load menus.
 //!
 //! The title draws every menu text with one function. A save's row is three of them: its label with

@@ -10,7 +10,8 @@ newest=$(objdump -T "$lib" | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1)
 [ "$(printf '%s\n' GLIBC_2.34 "$newest" | sort -V | tail -1)" = GLIBC_2.34 ] || { echo "The build needs $newest" >&2; exit 1; }
 
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
-cp "$lib" setup.sh mod.toml icon.svg README.md "$work/"
+cp "$lib" setup.sh mod.toml icon.svg README.md LICENSE "$work/"
+cp vendor/pengvin-mod/LICENSE "$work/LICENSE-pengvin-mod"
 mkdir -p dist
 {
     cat <<'STUB'

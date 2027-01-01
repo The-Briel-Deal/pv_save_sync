@@ -74,7 +74,11 @@ mkdir -p "$mods/save-sync"
 # Beside, then renamed: a running game keeps the library it opened.
 install -m755 "$lib" "$mods/save-sync/.libsave_sync.so.new"
 mv "$mods/save-sync/.libsave_sync.so.new" "$mods/save-sync/libsave_sync.so"
-install -m644 mod.toml icon.svg README.md "$mods/save-sync/"
+install -m644 mod.toml icon.svg README.md LICENSE "$mods/save-sync/"
+# The installer has it beside this script, a checkout in vendor/.
+for license in LICENSE-pengvin-mod vendor/pengvin-mod/LICENSE; do
+    [ ! -f "$license" ] || install -m644 "$license" "$mods/save-sync/LICENSE-pengvin-mod"
+done
 
 echo
 echo "Installed in $mods/save-sync"
